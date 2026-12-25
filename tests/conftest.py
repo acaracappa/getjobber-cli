@@ -1,7 +1,36 @@
 """Pytest configuration and fixtures for GetJobber CLI tests."""
 
+import keyring
 import pytest
 from unittest.mock import Mock, MagicMock
+
+from getjobber_cli.utils import profiles
+
+
+@pytest.fixture(autouse=True)
+def fake_keyring(tmp_path, monkeypatch):
+    """Keep every test off the real home directory and OS keychain.
+
+    Returns the in-memory store, keyed by (service, username).
+    """
+    store = {}
+
+    def delete(service, username):
+        if (service, username) not in store:
+            raise keyring.errors.PasswordDeleteError("missing")
+        del store[(service, username)]
+
+    monkeypatch.setattr(keyring, "get_password", lambda s, u: store.get((s, u)))
+    monkeypatch.setattr(keyring, "set_password", lambda s, u, p: store.update({(s, u): p}))
+    monkeypatch.setattr(keyring, "delete_password", delete)
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.delenv("GETJOBBER_PROFILE", raising=False)
+    monkeypatch.setattr(profiles, "_active_profile", None)
+    return store
 
 
 @pytest.fixture

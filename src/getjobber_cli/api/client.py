@@ -8,6 +8,7 @@ from gql.transport.requests import RequestsHTTPTransport
 from getjobber_cli.auth.token_manager import get_token_manager
 from getjobber_cli.constants import API_BASE_URL, API_VERSION, DEFAULT_TIMEOUT
 from getjobber_cli.utils.errors import GraphQLError, JobberAPIError, NotAuthenticatedError
+from getjobber_cli.utils.profiles import cli_command, get_active_profile
 
 
 def create_client(access_token: str, api_url: str = API_BASE_URL) -> Client:
@@ -90,7 +91,9 @@ def execute_query(client: Client, query: str, variables: Optional[Dict[str, Any]
 
         # Check for authentication errors
         if "401" in error_message or "Unauthorized" in error_message:
-            raise NotAuthenticatedError("Authentication failed. Please login again.")
+            raise NotAuthenticatedError(
+                f"Authentication failed for profile '{get_active_profile()}'. Please login again."
+            )
 
         # Check for rate limiting
         if "429" in error_message or "rate limit" in error_message.lower():
@@ -173,5 +176,8 @@ def get_authenticated_client() -> "GraphQLClient":
     """
     access_token = get_token_manager().get_access_token()
     if access_token is None:
-        raise NotAuthenticatedError()
+        raise NotAuthenticatedError(
+            f"Not authenticated (profile '{get_active_profile()}'). "
+            f"Please run '{cli_command('login')}' first."
+        )
     return GraphQLClient(access_token)

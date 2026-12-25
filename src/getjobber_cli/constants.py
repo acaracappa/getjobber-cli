@@ -35,6 +35,11 @@ CONFIG_DIR_NAME = ".getjobber"
 CONFIG_FILE_NAME = "config.json"
 CREDENTIALS_FILE_NAME = "credentials.enc"
 
+# Profiles
+DEFAULT_PROFILE = "default"
+PROFILE_ENV_VAR = "GETJOBBER_PROFILE"
+PROFILES_DIR_NAME = "profiles"
+
 # Default Configuration Values
 DEFAULT_OUTPUT_FORMAT = "table"
 DEFAULT_ITEMS_PER_PAGE = 20

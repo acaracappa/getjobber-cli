@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Named profiles, so one machine can hold logins for several Jobber accounts.
+  Select one with the global `--profile NAME` option or the `GETJOBBER_PROFILE`
+  environment variable:
+
+  ```bash
+  getjobber-cli --profile acme config set client_id ACME_CLIENT_ID
+  getjobber-cli --profile acme config set client_secret ACME_CLIENT_SECRET
+  getjobber-cli --profile acme login --no-browser
+  getjobber-cli --profile globex jobs list
+  ```
+
+  Each profile has its own configuration, keychain entry and fallback
+  credentials file. Without either setting the profile is `default`, which uses
+  the existing locations, so current logins keep working.
+- `profiles list` shows each profile and whether it is logged in.
+- `login --no-browser` prints the authorization URL instead of opening it.
+- `login` and `auth status` show the profile and the name of the connected
+  Jobber account. `auth status` now calls the Jobber API to look it up.
+
+### Changed
+- Authentication errors and the `logout` and `config reset` prompts name the
+  profile.
+
+### Fixed
+- `logout` clears a login whose access token has expired. It reported "not
+  authenticated" and kept the refresh token, so the next command logged back in.
+- README: OAuth apps are created in Jobber's separate Developer Center, not
+  under Settings in a Jobber account.
+
 ## [1.3.3] — 2026-11-22
 
 ### Security
