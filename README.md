@@ -17,6 +17,7 @@ A portable, Python-based CLI tool that provides terminal access to the GetJobber
 - [Command Reference](#command-reference)
 - [Output Formats](#output-formats)
 - [Configuration](#configuration)
+- [Multiple Jobber Accounts](#multiple-jobber-accounts)
 - [Token Storage](#token-storage)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
@@ -60,6 +61,7 @@ See [docs/write-redesign.md](docs/write-redesign.md) for the full mapping.
 - **Job Management** - Full support: list, retrieve, create, update, close
 - **Quote Management** - List, retrieve, and create quotes
 - **Invoice Management** - List, retrieve, create, and mark invoices as sent
+- **Named Profiles** - Separate logins for several Jobber accounts on one machine
 - **Raw GraphQL Queries** - Execute custom GraphQL queries directly
 - **Multiple Output Formats** - Table, JSON, CSV, and YAML output formats
 - **Secure Token Storage** - OS-level keychain integration (macOS Keychain, Windows Credential Manager, Linux Secret Service)
@@ -71,7 +73,7 @@ See [docs/write-redesign.md](docs/write-redesign.md) for the full mapping.
 ## Requirements
 
 - Python 3.10 or higher
-- GetJobber account with OAuth app credentials
+- GetJobber account, and OAuth app credentials from Jobber's Developer Center
 
 Targets Jobber GraphQL API version `2026-09-25`, sent via the
 `X-JOBBER-GRAPHQL-VERSION` header and defined once as `API_VERSION` in
@@ -106,16 +108,23 @@ pip install getjobber-cli
 
 ### 1. Set up OAuth Credentials
 
-First, you need to create an OAuth app in your GetJobber account:
+First, create an OAuth app in Jobber's Developer Center. This is a separate site
+with its own account, independent of your Jobber login:
 
-1. Log in to your GetJobber account at https://app.getjobber.com
-2. Navigate to **Settings → Developer Center**
-3. Click "Create New App"
-4. Fill in app details:
-   - **App Name**: "getjobber-cli" (or your preferred name)
-   - **Redirect URI**: `http://localhost:8888/callback`
-   - **Scopes**: Select the scopes you need (clients:read, clients:write, jobs:read, etc.)
-5. Click "Create App" and copy your Client ID and Client Secret
+1. [Sign up for a Developer Center account](https://developer.getjobber.com/signup/), or log in to yours
+2. Go to [**Apps**](https://developer.getjobber.com/apps) and click **New**
+3. Fill in the required details: **App name**, **Developer name**, **App description**,
+   and the **Scopes** for the data you want to read or write
+4. Set the **OAuth Callback URL** to `http://localhost:8888/callback`. Jobber does not
+   require one to create an app, but `getjobber-cli login` does not work without it
+5. Save the app and copy its Client ID and Client Secret
+
+The app can stay in **Draft**. Jobber blocks API access for a draft app that
+connects to more than 5 paying Jobber accounts. If you add scopes later, log in
+again to authorize them. See Jobber's
+[Getting Started](https://developer.getjobber.com/docs/getting_started/) and
+[Custom Integrations](https://developer.getjobber.com/docs/custom_integrations/)
+pages for details.
 
 ### 2. Configure the CLI
 
@@ -165,10 +174,13 @@ getjobber-cli query '{ clients(first: 5) { nodes { id firstName lastName } } }'
 # Login with OAuth
 getjobber-cli login
 
+# Print the authorization URL instead of opening the default browser
+getjobber-cli login --no-browser
+
 # Logout
 getjobber-cli logout
 
-# Check authentication status
+# Check authentication status (looks up the connected Jobber account's name)
 getjobber-cli auth status
 
 # Manually refresh token
@@ -292,6 +304,16 @@ getjobber-cli config list
 getjobber-cli config reset
 ```
 
+### Profile Commands
+
+```bash
+# List profiles and whether each is logged in
+getjobber-cli profiles list
+
+# Run any command as a named profile (the option goes before the command)
+getjobber-cli --profile acme clients list
+```
+
 ## Output Formats
 
 All list commands support multiple output formats:
@@ -323,6 +345,55 @@ Configuration is stored in `~/.getjobber/config.json`:
 }
 ```
 
+## Multiple Jobber Accounts
+
+A profile is a separate login with its own OAuth credentials, preferences and
+tokens. For example, to use two accounts, "acme" and "globex":
+
+```bash
+# "config set" creates the profile
+getjobber-cli --profile acme config set client_id ACME_CLIENT_ID
+getjobber-cli --profile acme config set client_secret ACME_CLIENT_SECRET
+getjobber-cli --profile acme login --no-browser
+
+getjobber-cli --profile globex config set client_id GLOBEX_CLIENT_ID
+getjobber-cli --profile globex config set client_secret GLOBEX_CLIENT_SECRET
+getjobber-cli --profile globex login --no-browser
+
+# Check which Jobber account each one is connected to
+getjobber-cli --profile acme auth status
+getjobber-cli --profile globex auth status
+
+getjobber-cli --profile acme jobs list
+getjobber-cli --profile globex jobs list
+```
+
+Jobber connects whichever account the browser is signed in to. With
+`--no-browser`, open the printed URL in a private window or another browser
+profile and sign in to the account you want. The browser must be on the same
+computer, because Jobber redirects to `localhost:8888`. `login` then shows the
+name of the account it connected, so check that it is the right one.
+
+To select a profile for a whole shell session, set `GETJOBBER_PROFILE`:
+
+```bash
+export GETJOBBER_PROFILE=acme
+getjobber-cli jobs list
+```
+
+- `--profile` overrides `GETJOBBER_PROFILE`. With neither, the profile is
+  `default`, which is the login you already have if you used an earlier version.
+- Setting `GETJOBBER_PROFILE` to an empty value is an error, so a script with a
+  missing account name stops instead of using `default`.
+- Only `config set` creates a profile. Any other command given a name that does
+  not exist, or an API command on a profile that is not logged in, fails and
+  names the profile. No command falls back to another profile.
+- `logout` and `config reset` affect only the selected profile.
+- Names use 1-64 lowercase letters, digits, `-` and `_`, and start with a letter
+  or digit.
+
+Each named profile's configuration is in `~/.getjobber/profiles/NAME/config.json`.
+
 ## Token Storage
 
 Authentication tokens are stored securely using the OS keychain:
@@ -337,6 +408,9 @@ the file is mode `0600` and the directory `0700`, so it is readable by your user
 account alone. Anything running as your user, or any backup that copies the
 file, can read those tokens. Prefer a working keychain where you can, and treat
 this file as a secret if you cannot.
+
+Each named profile has its own keychain entry (service `getjobber-cli:NAME`) or
+fallback file (`~/.getjobber/profiles/NAME/credentials.enc`).
 
 ## Troubleshooting
 
@@ -354,7 +428,12 @@ getjobber-cli config set client_secret YOUR_CLIENT_SECRET
 
 ### Browser doesn't open during login
 
-If the browser doesn't open automatically, copy the URL from the terminal and paste it into your browser.
+If the browser doesn't open automatically, copy the URL from the terminal and paste it into your browser. `getjobber-cli login --no-browser` always prints the URL.
+
+### Login connected the wrong Jobber account
+
+The browser was signed in to another account. Log in again with `--no-browser`
+and open the URL in a private window; the new login replaces the wrong one.
 
 ### Token expired
 

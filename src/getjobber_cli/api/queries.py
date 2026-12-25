@@ -7,6 +7,17 @@ are connections (jobs.nodes, properties.nodes) rather than the old *Ids / *Amoun
 scalar fields. See CHANGELOG 1.1.0.
 """
 
+# Account Queries
+# Available to every app regardless of its scopes.
+GET_ACCOUNT = """
+query GetAccount {
+  account {
+    id
+    name
+  }
+}
+"""
+
 # Client Queries
 LIST_CLIENTS = """
 query ListClients($first: Int, $after: String) {

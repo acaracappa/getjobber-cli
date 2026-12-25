@@ -9,8 +9,8 @@ from typing import Any, Dict, Optional
 import keyring
 
 from getjobber_cli.constants import (
-    CONFIG_DIR_NAME,
     CREDENTIALS_FILE_NAME,
+    DEFAULT_PROFILE,
     DEFAULT_TOKEN_EXPIRY,
     KEYRING_SERVICE_NAME,
     KEYRING_USERNAME,
@@ -19,20 +19,29 @@ from getjobber_cli.constants import (
 from getjobber_cli.auth.oauth import OAuthFlow
 from getjobber_cli.utils.config import get_config
 from getjobber_cli.utils.errors import OAuthError, TokenExpiredError, TokenStorageError
+from getjobber_cli.utils.profiles import (
+    get_active_profile,
+    keyring_service,
+    profile_dir,
+    require_profile,
+)
 
 
 class TokenManager:
     """Manages secure storage and retrieval of OAuth tokens."""
 
-    def __init__(self, config_dir: Optional[Path] = None):
+    def __init__(self, config_dir: Optional[Path] = None, profile: str = DEFAULT_PROFILE):
         """Initialize token manager.
 
         Args:
             config_dir: Optional custom config directory path.
-                       Defaults to ~/.getjobber
+                       Defaults to the profile's own directory.
+            profile: Profile whose tokens this manages.
         """
+        self.profile = profile
+        self.keyring_service = keyring_service(profile)
         if config_dir is None:
-            self.config_dir = Path.home() / CONFIG_DIR_NAME
+            self.config_dir = profile_dir(profile)
         else:
             self.config_dir = config_dir
 
@@ -91,7 +100,7 @@ class TokenManager:
         try:
             if self.use_keyring:
                 # Store in OS keychain
-                keyring.set_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME, token_json)
+                keyring.set_password(self.keyring_service, KEYRING_USERNAME, token_json)
             else:
                 # Fallback to a permissions-protected file (not encrypted)
                 self._ensure_config_dir()
@@ -116,7 +125,7 @@ class TokenManager:
         try:
             if self.use_keyring:
                 # Retrieve from OS keychain
-                token_json = keyring.get_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME)
+                token_json = keyring.get_password(self.keyring_service, KEYRING_USERNAME)
                 if not token_json:
                     return None
             else:
@@ -144,7 +153,7 @@ class TokenManager:
             if self.use_keyring:
                 # Clear from OS keychain
                 try:
-                    keyring.delete_password(KEYRING_SERVICE_NAME, KEYRING_USERNAME)
+                    keyring.delete_password(self.keyring_service, KEYRING_USERNAME)
                 except keyring.errors.PasswordDeleteError:
                     # Token already cleared or doesn't exist
                     pass
@@ -186,7 +195,7 @@ class TokenManager:
         if not refresh_token:
             return False
 
-        config = get_config()
+        config = get_config(self.profile)
         if not config.is_configured():
             return False
 
@@ -262,10 +271,18 @@ class TokenManager:
         return not self.is_expired(token_data)
 
 
-def get_token_manager() -> TokenManager:
-    """Get global token manager instance.
+def get_token_manager(profile: Optional[str] = None) -> TokenManager:
+    """Get a profile's token manager.
+
+    Args:
+        profile: Profile name. Defaults to the active profile.
 
     Returns:
         TokenManager instance.
+
+    Raises:
+        ProfileNotFoundError: If the profile does not exist.
     """
-    return TokenManager()
+    profile = profile or get_active_profile()
+    require_profile(profile)
+    return TokenManager(profile=profile)
