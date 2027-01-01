@@ -9,15 +9,15 @@ import pytest
 import responses
 from typer.testing import CliRunner
 
-from getjobber_cli.api.client import GraphQLClient
+from getjobber_cli.api.client import GraphQLClient, create_client, execute_query
 from getjobber_cli.api.queries import GET_ACCOUNT
 from getjobber_cli.auth.oauth import OAuthFlow
 from getjobber_cli.auth.token_manager import get_token_manager
 from getjobber_cli.cli import app
-from getjobber_cli.constants import OAUTH_TOKEN_URL
+from getjobber_cli.constants import API_BASE_URL, OAUTH_TOKEN_URL
 from getjobber_cli.utils.config import get_config
-from getjobber_cli.utils.errors import ValidationError
-from getjobber_cli.utils.profiles import validate_profile_name
+from getjobber_cli.utils.errors import NotAuthenticatedError, ValidationError
+from getjobber_cli.utils.profiles import set_active_profile, validate_profile_name
 
 runner = CliRunner()
 
@@ -423,3 +423,18 @@ class TestNoBrowser:
         assert ("Your browser will open" in result.output) is bool(opened)
         if not opened:
             assert "redirect_uri=http%3A%2F%2Flocalhost%3A8888%2Fcallback" in result.output
+
+
+@responses.activate
+def test_failures_are_logged_and_reported_per_profile():
+    responses.post(API_BASE_URL, status=401, json={"message": "no"})
+    logs = {
+        "default": base_dir() / "failures.log",
+        "acme": base_dir() / "profiles" / "acme" / "failures.log",
+    }
+    for count, (profile, log) in enumerate(logs.items(), start=1):
+        set_active_profile(profile)
+        with pytest.raises(NotAuthenticatedError, match=f"profile '{profile}'.*HTTP 401"):
+            execute_query(create_client("token"), "query { __typename }")
+        assert len(log.read_text().splitlines()) == 1
+        assert sum(path.exists() for path in logs.values()) == count

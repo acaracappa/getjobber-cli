@@ -19,8 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   getjobber-cli --profile globex jobs list
   ```
 
-  Each profile has its own configuration, keychain entry and fallback
-  credentials file. Without either setting the profile is `default`, which uses
+  Each profile has its own configuration, keychain entry, fallback credentials
+  file and failure log. Without either setting the profile is `default`, which uses
   the existing locations, so current logins keep working.
 - `profiles list` shows each profile and whether it is logged in.
 - `login --no-browser` prints the authorization URL instead of opening it.
@@ -36,6 +36,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   authenticated" and kept the refresh token, so the next command logged back in.
 - README: OAuth apps are created in Jobber's separate Developer Center, not
   under Settings in a Jobber account.
+
+## [1.4.0] — 2027-01-01
+
+### Added
+- Errors from a failed HTTP response end with its status, Jobber request ID and
+  Cloudflare ray ID.
+- Failed API calls are recorded in `~/.getjobber/failures.log` (owner-only,
+  size-capped). Entries hold the time, status, response IDs and operation name,
+  never the token, query, variables or JSON response.
+
+### Fixed
+- Mutations are sent once. They were retried up to three times after a 429, a
+  5xx or a timeout, which could create duplicates when Jobber had already saved
+  the change. Queries are still retried.
+- Authentication and rate-limit failures are recognised by HTTP status instead
+  of by finding "401" or "429" anywhere in the error text.
 
 ## [1.3.3] — 2026-11-22
 
@@ -275,6 +291,7 @@ account; the write path is temporarily gated pending a redesign.
 - Development Status classifier upgraded from Alpha to Production/Stable.
 - README: added project context section, maintainer attribution, fixed placeholder URLs.
 
+[1.4.0]: https://github.com/acaracappa/getjobber-cli/releases/tag/v1.4.0
 [1.3.3]: https://github.com/acaracappa/getjobber-cli/releases/tag/v1.3.3
 [1.3.2]: https://github.com/acaracappa/getjobber-cli/releases/tag/v1.3.2
 [1.3.1]: https://github.com/acaracappa/getjobber-cli/releases/tag/v1.3.1

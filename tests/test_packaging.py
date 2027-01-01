@@ -41,6 +41,7 @@ def imported_top_level_modules():
 
 # Distributions whose import name differs from the package name.
 IMPORT_TO_DIST = {
+    "graphql": "graphql-core",
     "yaml": "pyyaml",
     "requests_toolbelt": "requests-toolbelt",
     "typing_extensions": "typing-extensions",

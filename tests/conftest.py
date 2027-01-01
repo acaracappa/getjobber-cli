@@ -1,6 +1,8 @@
 """Pytest configuration and fixtures for GetJobber CLI tests."""
 
 import keyring
+from pathlib import Path
+
 import pytest
 from unittest.mock import Mock, MagicMock
 
@@ -31,6 +33,12 @@ def fake_keyring(tmp_path, monkeypatch):
     monkeypatch.delenv("GETJOBBER_PROFILE", raising=False)
     monkeypatch.setattr(profiles, "_active_profile", None)
     return store
+
+
+@pytest.fixture
+def failure_log(fake_keyring):
+    """The default profile's failure log, in the temporary home."""
+    return Path.home() / ".getjobber" / "failures.log"
 
 
 @pytest.fixture
