@@ -832,6 +832,7 @@ source = { editable = "." }
 dependencies = [
     { name = "click" },
     { name = "gql", extra = ["requests"] },
+    { name = "graphql-core" },
     { name = "keyring" },
     { name = "pyyaml" },
     { name = "requests" },
@@ -840,6 +841,7 @@ dependencies = [
     { name = "typer", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "typer", version = "0.29.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "typing-extensions" },
+    { name = "urllib3" },
 ]
 
 [package.optional-dependencies]
@@ -858,6 +860,7 @@ requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=26.0" },
     { name = "click", specifier = ">=8.0" },
     { name = "gql", extras = ["requests"], specifier = ">=4.0" },
+    { name = "graphql-core", specifier = ">=3.2" },
     { name = "keyring", specifier = ">=25.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0" },
@@ -870,6 +873,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.26" },
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "typing-extensions", specifier = ">=4.15" },
+    { name = "urllib3", specifier = ">=2.0" },
 ]
 provides-extras = ["dev"]
 

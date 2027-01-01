@@ -108,12 +108,19 @@ class ValidationError(JobberCLIError):
 class GraphQLError(JobberAPIError):
     """Raised when GraphQL query/mutation returns errors."""
 
-    def __init__(self, message: str, errors: Optional[list[Any]] = None):
+    def __init__(
+        self,
+        message: str,
+        errors: Optional[list[Any]] = None,
+        status_code: Optional[int] = None,
+        details: str = "",
+    ):
         self.errors = errors or []
-        super().__init__(message)
+        self.details = details
+        super().__init__(message, status_code=status_code)
 
     def __str__(self):
+        text = self.message
         if self.errors:
-            error_messages = [err.get("message", str(err)) for err in self.errors]
-            return f"GraphQL Error: {'; '.join(error_messages)}"
-        return f"GraphQL Error: {self.message}"
+            text = "; ".join(err.get("message", str(err)) for err in self.errors)
+        return f"GraphQL Error: {text}{self.details}"

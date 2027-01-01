@@ -35,6 +35,11 @@ CONFIG_DIR_NAME = ".getjobber"
 CONFIG_FILE_NAME = "config.json"
 CREDENTIALS_FILE_NAME = "credentials.enc"
 
+# Failure Log
+FAILURE_LOG_NAME = "failures.log"
+FAILURE_LOG_MAX_BYTES = 256 * 1024  # one previous file of this size is kept too
+FAILURE_LOG_MAX_PAGE_CHARS = 8000
+
 # Default Configuration Values
 DEFAULT_OUTPUT_FORMAT = "table"
 DEFAULT_ITEMS_PER_PAGE = 20

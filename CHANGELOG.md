@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Errors from a failed HTTP response end with its status, Jobber request ID and
+  Cloudflare ray ID.
+- Failed API calls are recorded in `~/.getjobber/failures.log` (owner-only,
+  size-capped). Entries hold the time, status, response IDs and operation name,
+  never the token, query, variables or JSON response.
+
+### Fixed
+- Mutations are sent once. They were retried up to three times after a 429, a
+  5xx or a timeout, which could create duplicates when Jobber had already saved
+  the change. Queries are still retried.
+- Authentication and rate-limit failures are recognised by HTTP status instead
+  of by finding "401" or "429" anywhere in the error text.
+
 ## [1.3.3] — 2026-11-22
 
 ### Security

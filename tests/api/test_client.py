@@ -57,20 +57,8 @@ class TestExecuteQuery:
         _, kwargs = client.execute.call_args
         assert kwargs["variable_values"] == {"id": "1"}
 
-    def test_401_raises_not_authenticated(self):
-        client = MagicMock()
-        client.execute.side_effect = Exception("Got 401 Unauthorized")
-        with pytest.raises(NotAuthenticatedError):
-            execute_query(client, "query { __typename }")
-
-    def test_429_raises_rate_limit(self):
-        client = MagicMock()
-        client.execute.side_effect = Exception("rate limit exceeded 429")
-        with pytest.raises(RateLimitError):
-            execute_query(client, "query { __typename }")
-
     def test_throttled_graphql_error_raises_rate_limit(self):
-        client = MagicMock()
+        client = MagicMock(transport=None)
         exc = Exception("query had problems")
         exc.errors = [
             {
@@ -86,7 +74,7 @@ class TestExecuteQuery:
             execute_query(client, "query { __typename }")
 
     def test_structured_errors_raise_graphql_error(self):
-        client = MagicMock()
+        client = MagicMock(transport=None)
         exc = Exception("query had problems")
         exc.errors = [{"message": "x"}, {"message": "y"}]
         client.execute.side_effect = exc
@@ -95,7 +83,7 @@ class TestExecuteQuery:
         assert info.value.errors == [{"message": "x"}, {"message": "y"}]
 
     def test_generic_error_raises_graphql_error(self):
-        client = MagicMock()
+        client = MagicMock(transport=None)
         client.execute.side_effect = Exception("Some other failure")
         with pytest.raises(GraphQLError):
             execute_query(client, "query { __typename }")

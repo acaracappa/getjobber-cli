@@ -2,12 +2,14 @@
 
 from typing import Any, Dict, Optional
 
+import requests
 from gql import Client, gql
-from gql.transport.requests import RequestsHTTPTransport
 
+from getjobber_cli.api.transport import JobberTransport
 from getjobber_cli.auth.token_manager import get_token_manager
-from getjobber_cli.constants import API_BASE_URL, API_VERSION, DEFAULT_TIMEOUT
-from getjobber_cli.utils.errors import GraphQLError, JobberAPIError, NotAuthenticatedError
+from getjobber_cli.constants import API_BASE_URL, API_VERSION, DEFAULT_RETRIES, DEFAULT_TIMEOUT
+from getjobber_cli.utils.errors import GraphQLError, NotAuthenticatedError, RateLimitError
+from getjobber_cli.utils.failure_log import log_failure
 
 
 def create_client(access_token: str, api_url: str = API_BASE_URL) -> Client:
@@ -27,7 +29,7 @@ def create_client(access_token: str, api_url: str = API_BASE_URL) -> Client:
         raise NotAuthenticatedError()
 
     # Configure transport with authentication
-    transport = RequestsHTTPTransport(
+    transport = JobberTransport(
         url=api_url,
         headers={
             "Authorization": f"Bearer {access_token}",
@@ -36,7 +38,7 @@ def create_client(access_token: str, api_url: str = API_BASE_URL) -> Client:
         },
         timeout=DEFAULT_TIMEOUT,
         verify=True,
-        retries=3,
+        retries=DEFAULT_RETRIES,
     )
 
     # Create client with schema introspection
@@ -46,6 +48,17 @@ def create_client(access_token: str, api_url: str = API_BASE_URL) -> Client:
     )
 
     return client
+
+
+def _http_details(response: Optional[requests.Response]) -> str:
+    """Describe a failed HTTP response, for the end of an error message."""
+    if response is None or response.ok:
+        return ""
+    parts = [f"HTTP {response.status_code}"]
+    for label, header in (("request ID", "x-request-id"), ("CF-Ray", "cf-ray")):
+        if header in response.headers:
+            parts.append(f"{label} {response.headers[header]}")
+    return f" ({', '.join(parts)})"
 
 
 def execute_query(client: Client, query: str, variables: Optional[Dict[str, Any]] = None) -> Dict:
@@ -61,45 +74,48 @@ def execute_query(client: Client, query: str, variables: Optional[Dict[str, Any]
 
     Raises:
         GraphQLError: If query execution fails.
-        JobberAPIError: If API returns an error.
+        NotAuthenticatedError: If the API rejects the access token.
+        RateLimitError: If the API rate limit is exceeded.
     """
     try:
-        # Parse query
         parsed_query = gql(query)
-
-        # Execute query
-        result = client.execute(parsed_query, variable_values=variables)
-        return result
-
     except Exception as e:
-        error_message = str(e)
+        raise GraphQLError(str(e))
 
-        # Check if it's a GraphQL error with structured errors
-        if hasattr(e, "errors") and e.errors:
+    try:
+        return client.execute(parsed_query, variable_values=variables)
+    except Exception as e:
+        response: Optional[requests.Response] = getattr(client.transport, "last_response", None)
+        log_failure(parsed_query.document, variables, response, e)
+
+        status = response.status_code if response is not None else None
+        details = _http_details(response)
+
+        if status == 401:
+            raise NotAuthenticatedError(f"Authentication failed. Please login again.{details}")
+
+        if response is not None and status == 429:
+            retry_after = response.headers.get("retry-after", "")
+            raise RateLimitError(
+                f"API rate limit exceeded. Please try again later.{details}",
+                retry_after=int(retry_after) if retry_after.isdecimal() else None,
+            )
+
+        errors = getattr(e, "errors", None)
+        if errors:
             # Query-cost throttling returns a GraphQL error with code THROTTLED
             # (not an HTTP 429); see docs/using_jobbers_api/api_rate_limits
-            for error in e.errors:
+            for error in errors:
                 if (
                     isinstance(error, dict)
                     and error.get("extensions", {}).get("code") == "THROTTLED"
                 ):
-                    from getjobber_cli.utils.errors import RateLimitError
-
                     raise RateLimitError()
-            raise GraphQLError("GraphQL query failed", errors=e.errors)
+            raise GraphQLError(
+                "GraphQL query failed", errors=errors, status_code=status, details=details
+            )
 
-        # Check for authentication errors
-        if "401" in error_message or "Unauthorized" in error_message:
-            raise NotAuthenticatedError("Authentication failed. Please login again.")
-
-        # Check for rate limiting
-        if "429" in error_message or "rate limit" in error_message.lower():
-            from getjobber_cli.utils.errors import RateLimitError
-
-            raise RateLimitError()
-
-        # Generic GraphQL error
-        raise GraphQLError(error_message)
+        raise GraphQLError(str(e), status_code=status, details=details)
 
 
 def execute_mutation(
