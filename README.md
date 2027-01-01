@@ -344,6 +344,15 @@ this file as a secret if you cannot.
 
 Run `getjobber-cli login` to authenticate.
 
+### API request failures
+Failed API calls are recorded in `~/.getjobber/failures.log` with the time, HTTP
+status, Jobber request ID and Cloudflare ray ID. Queries, variables and JSON
+responses are not recorded.
+
+Queries are retried automatically after a temporary failure. Mutations are not:
+if one fails with a timeout or a 5xx, check Jobber before running it again, as
+the change may have been saved.
+
 ### "OAuth credentials not configured" error
 
 Configure your OAuth credentials:

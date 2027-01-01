@@ -4,6 +4,14 @@ import pytest
 from unittest.mock import Mock, MagicMock
 
 
+@pytest.fixture(autouse=True)
+def failure_log(tmp_path, monkeypatch):
+    """Keep failures logged by tests out of the real home directory."""
+    path = tmp_path / "getjobber" / "failures.log"
+    monkeypatch.setattr("getjobber_cli.utils.failure_log.failure_log_path", lambda: path)
+    return path
+
+
 @pytest.fixture
 def mock_config():
     """Mock configuration."""
