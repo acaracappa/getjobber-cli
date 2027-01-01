@@ -1,15 +1,44 @@
 """Pytest configuration and fixtures for GetJobber CLI tests."""
 
+import keyring
+from pathlib import Path
+
 import pytest
 from unittest.mock import Mock, MagicMock
 
+from getjobber_cli.utils import profiles
+
 
 @pytest.fixture(autouse=True)
-def failure_log(tmp_path, monkeypatch):
-    """Keep failures logged by tests out of the real home directory."""
-    path = tmp_path / "getjobber" / "failures.log"
-    monkeypatch.setattr("getjobber_cli.utils.failure_log.failure_log_path", lambda: path)
-    return path
+def fake_keyring(tmp_path, monkeypatch):
+    """Keep every test off the real home directory and OS keychain.
+
+    Returns the in-memory store, keyed by (service, username).
+    """
+    store = {}
+
+    def delete(service, username):
+        if (service, username) not in store:
+            raise keyring.errors.PasswordDeleteError("missing")
+        del store[(service, username)]
+
+    monkeypatch.setattr(keyring, "get_password", lambda s, u: store.get((s, u)))
+    monkeypatch.setattr(keyring, "set_password", lambda s, u, p: store.update({(s, u): p}))
+    monkeypatch.setattr(keyring, "delete_password", delete)
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.delenv("GETJOBBER_PROFILE", raising=False)
+    monkeypatch.setattr(profiles, "_active_profile", None)
+    return store
+
+
+@pytest.fixture
+def failure_log(fake_keyring):
+    """The default profile's failure log, in the temporary home."""
+    return Path.home() / ".getjobber" / "failures.log"
 
 
 @pytest.fixture

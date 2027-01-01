@@ -35,6 +35,11 @@ CONFIG_DIR_NAME = ".getjobber"
 CONFIG_FILE_NAME = "config.json"
 CREDENTIALS_FILE_NAME = "credentials.enc"
 
+# Profiles
+DEFAULT_PROFILE = "default"
+PROFILE_ENV_VAR = "GETJOBBER_PROFILE"
+PROFILES_DIR_NAME = "profiles"
+
 # Failure Log
 FAILURE_LOG_NAME = "failures.log"
 FAILURE_LOG_MAX_BYTES = 256 * 1024  # one previous file of this size is kept too

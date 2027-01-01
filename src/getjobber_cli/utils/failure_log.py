@@ -22,11 +22,11 @@ from graphql import (
 )
 
 from getjobber_cli.constants import (
-    CONFIG_DIR_NAME,
     FAILURE_LOG_MAX_BYTES,
     FAILURE_LOG_MAX_PAGE_CHARS,
     FAILURE_LOG_NAME,
 )
+from getjobber_cli.utils.profiles import get_active_profile, profile_dir
 
 LOGGED_HEADERS = (
     "x-request-id",
@@ -41,8 +41,8 @@ MAX_HEADER_CHARS = 200
 
 
 def failure_log_path() -> Path:
-    """Location of the failure log."""
-    return Path.home() / CONFIG_DIR_NAME / FAILURE_LOG_NAME
+    """Location of the active profile's failure log."""
+    return profile_dir(get_active_profile()) / FAILURE_LOG_NAME
 
 
 def log_failure(

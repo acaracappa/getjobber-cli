@@ -1,9 +1,13 @@
 """Main CLI application for GetJobber CLI."""
 
+from typing import Optional
+
 import typer
 from typing_extensions import Annotated
 
-from getjobber_cli.constants import APP_DESCRIPTION, APP_NAME, APP_VERSION
+from getjobber_cli.constants import APP_DESCRIPTION, APP_NAME, APP_VERSION, PROFILE_ENV_VAR
+from getjobber_cli.utils.errors import ValidationError
+from getjobber_cli.utils.profiles import resolve_profile, set_active_profile
 
 # Create main app
 app = typer.Typer(
@@ -29,9 +33,20 @@ def main(
             "--version", "-v", callback=version_callback, is_eager=True, help="Show version"
         ),
     ] = False,
+    profile: Annotated[
+        Optional[str],
+        typer.Option(
+            help=f"Profile (Jobber login) to use. Overrides {PROFILE_ENV_VAR}; "
+            "without either, 'default' is used.",
+        ),
+    ] = None,
 ):
     """GetJobber CLI - Terminal access to GetJobber CRM API."""
-    pass
+    try:
+        set_active_profile(resolve_profile(profile))
+    except ValidationError as e:
+        source = "--profile" if profile is not None else PROFILE_ENV_VAR
+        raise typer.BadParameter(e.message, param_hint=source)
 
 
 # Import and register command modules
@@ -44,6 +59,7 @@ def register_commands():
         from getjobber_cli.commands import config_commands
         from getjobber_cli.commands import invoice_commands
         from getjobber_cli.commands import job_commands
+        from getjobber_cli.commands import profile_commands
         from getjobber_cli.commands import query_commands
         from getjobber_cli.commands import quote_commands
 
@@ -64,6 +80,13 @@ def register_commands():
         config_app.command(name="list")(config_commands.list_config)
         config_app.command(name="reset")(config_commands.reset_config)
         app.add_typer(config_app)
+
+        # Register profile commands
+        profiles_app = typer.Typer(name="profiles", help="Profile commands")
+        # The callback keeps "list" a subcommand while it is the only one.
+        profiles_app.callback()(lambda: None)
+        profiles_app.command(name="list")(profile_commands.list_profiles)
+        app.add_typer(profiles_app)
 
         # Register client commands
         clients_app = typer.Typer(name="clients", help="Client management commands")

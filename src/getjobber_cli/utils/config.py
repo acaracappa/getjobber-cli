@@ -10,6 +10,13 @@ from getjobber_cli.constants import (
     CONFIG_FILE_NAME,
     DEFAULT_ITEMS_PER_PAGE,
     DEFAULT_OUTPUT_FORMAT,
+    DEFAULT_PROFILE,
+)
+from getjobber_cli.utils.profiles import (
+    create_profile_dir,
+    get_active_profile,
+    profile_dir,
+    require_profile,
 )
 
 
@@ -138,10 +145,23 @@ class Config:
         return bool(client_id) and bool(client_secret)
 
 
-def get_config() -> Config:
-    """Get global configuration instance.
+def get_config(profile: Optional[str] = None, create: bool = False) -> Config:
+    """Get a profile's configuration.
+
+    Args:
+        profile: Profile name. Defaults to the active profile.
+        create: Create the profile if it does not exist.
 
     Returns:
         Config instance.
+
+    Raises:
+        ProfileNotFoundError: If the profile does not exist and create is False.
     """
-    return Config()
+    profile = profile or get_active_profile()
+    if profile != DEFAULT_PROFILE:
+        if create:
+            create_profile_dir(profile)
+        else:
+            require_profile(profile)
+    return Config(profile_dir(profile))

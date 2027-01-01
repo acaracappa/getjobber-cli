@@ -91,6 +91,13 @@ class TokenExpiredError(NotAuthenticatedError):
         super().__init__(message)
 
 
+class ProfileNotFoundError(NotAuthenticatedError):
+    """Raised when the selected profile has not been created.
+
+    A NotAuthenticatedError so that every command already reports it and exits 1.
+    """
+
+
 class ValidationError(JobberCLIError):
     """Raised when input validation fails."""
 

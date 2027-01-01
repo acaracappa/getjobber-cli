@@ -10,6 +10,7 @@ from getjobber_cli.auth.token_manager import get_token_manager
 from getjobber_cli.constants import API_BASE_URL, API_VERSION, DEFAULT_RETRIES, DEFAULT_TIMEOUT
 from getjobber_cli.utils.errors import GraphQLError, NotAuthenticatedError, RateLimitError
 from getjobber_cli.utils.failure_log import log_failure
+from getjobber_cli.utils.profiles import cli_command, get_active_profile
 
 
 def create_client(access_token: str, api_url: str = API_BASE_URL) -> Client:
@@ -92,7 +93,10 @@ def execute_query(client: Client, query: str, variables: Optional[Dict[str, Any]
         details = _http_details(response)
 
         if status == 401:
-            raise NotAuthenticatedError(f"Authentication failed. Please login again.{details}")
+            raise NotAuthenticatedError(
+                f"Authentication failed for profile '{get_active_profile()}'. "
+                f"Please login again.{details}"
+            )
 
         if response is not None and status == 429:
             retry_after = response.headers.get("retry-after", "")
@@ -189,5 +193,8 @@ def get_authenticated_client() -> "GraphQLClient":
     """
     access_token = get_token_manager().get_access_token()
     if access_token is None:
-        raise NotAuthenticatedError()
+        raise NotAuthenticatedError(
+            f"Not authenticated (profile '{get_active_profile()}'). "
+            f"Please run '{cli_command('login')}' first."
+        )
     return GraphQLClient(access_token)

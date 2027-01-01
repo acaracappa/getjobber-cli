@@ -158,8 +158,11 @@ class OAuthFlow:
         except requests.exceptions.RequestException as e:
             raise OAuthError(f"Network error during token refresh: {str(e)}")
 
-    def handle_authorization(self) -> dict:
+    def handle_authorization(self, no_browser: bool = False) -> dict:
         """Handle complete authorization flow.
+
+        Args:
+            no_browser: Print the authorization URL instead of opening it.
 
         Returns:
             Token response with access_token, refresh_token, expires_in, etc.
@@ -174,11 +177,9 @@ class OAuthFlow:
         callback_server = self.start_callback_server()
 
         try:
-            # Open browser
-            browser_opened = self.open_browser(auth_url)
-            if not browser_opened:
-                # If browser doesn't open automatically, show URL
-                print(f"\nPlease visit this URL to authorize:\n{auth_url}\n")
+            if no_browser or not self.open_browser(auth_url):
+                # Flushed so the URL shows up even when output is piped
+                print(f"\nPlease visit this URL to authorize:\n{auth_url}\n", flush=True)
 
             print(f"Waiting for authorization... (timeout in {CALLBACK_TIMEOUT}s)")
 
